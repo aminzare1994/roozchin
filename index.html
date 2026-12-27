@@ -117,7 +117,7 @@ function step1(){const s=DB.shop;if(s.type!='both')V.sec=s.type;
 function pick(id){V.prod=prodById(id);const p=V.prod;
  V.details={qty:p.min||1,flavor:p.flavors?.[0]||'',filling:p.fillings?.[0]?.[0]||'',pack:PACKS()[0][0],guests:p.guests||20,text:'',notes:'',photo:''};
  V.step=2;render()}
-function chipsOpts(list,cur,fn){return `<div class="opts">${list.map(o=>{const v=Array.isArray(o)?o[0]:o;const extra=Array.isArray(o)&&o[1]?` (+${price(o[1])})`:'';return `<button class="chip ${cur==v?'on':''}" onclick="${fn}'${esc(v)}')">${esc(v)}${extra}</button>`}).join('')}</div>`}
+function chipsOpts(list,cur,fn){return `<div class="opts">${list.map(o=>{const v=Array.isArray(o)?o[0]:o;const extra=Array.isArray(o)&&o[1]?` (+${price(o[1])})`:'';return `<button class="chip ${cur==v?'on':''}" onclick="${fn}'${esc(v).replace(/'/g,"\\'")}')">${esc(v)}${extra}</button>`}).join('')}</div>`}
 function step2(){const p=V.prod,d=V.details;if(!p)return step1();
  return prog()+`<div class="card"><h2>${p.emoji||''} ${esc(p.name)}</h2><div class="mut">${esc(p.desc)}</div>
  ${p.contents?.length?`<div class="contents"><b>محتویات کامل:</b><br>${p.contents.map(c=>'• '+esc(c[0])+' — '+esc(c[1])).join('<br>')}</div>`:''}
@@ -134,9 +134,13 @@ function step2(){const p=V.prod,d=V.details;if(!p)return step1();
  :`<input type="file" accept="image/*" onchange="upPhoto(this,'details')">`}
  <div class="price" style="margin-top:12px">مبلغ تا اینجا: ${price(totals().base)}</div></div>`}
 function setD(k,v){V.details[k]=v;render()}
+function setTime(v){V.time=v;render()}
 function chgQty(n){const p=V.prod,step=p.unit=='کیلو'?0.5:1;V.details.qty=Math.max(p.min,+(V.details.qty+n*step).toFixed(1));render()}
 function chgGuests(n){V.details.guests=Math.max(5,V.details.guests+n);V.details.qty=Math.max(1,Math.ceil(V.details.guests/V.prod.guests));render()}
+function captureProdDraft(){if(!$('#pf-name'))return;V.prodDraftFor=V.editId||0;V.prodDraft={name:$('#pf-name').value,sec:$('#pf-sec').value,cat:$('#pf-cat').value,desc:$('#pf-desc').value,price:$('#pf-price').value,unit:$('#pf-unit').value,min:$('#pf-min').value,flavors:$('#pf-flavors').value.split(/[،,]/).map(x=>x.trim()).filter(Boolean),fillings:$('#pf-fillings').value.split('\n').filter(Boolean).map(x=>{const[a,b]=x.split('=');return[(a||'').trim(),(b||'').trim()]}),contents:$('#pf-contents').value.split('\n').filter(Boolean).map(x=>{const[a,b]=x.split('=');return[(a||'').trim(),(b||'').trim()]})}}
+function captureSettingsDraft(){if(!$('#st-name'))return;V.setDraft={name:$('#st-name').value,desc:$('#st-desc').value,type:$('#st-type').value,capacity:$('#st-cap').value,lead:$('#st-lead').value,payMode:$('#st-pay').value,deposit:$('#st-dep').value,fee:$('#st-fee').value,freeAbove:$('#st-free').value,feeOnDelivery:$('#st-feeod').checked,packs:$('#st-packs').value,province:$('#st-prov').value,county:$('#st-county').value,areas:$('#st-areas').value}}
 function upPhoto(inp,where){const f=inp.files[0];if(!f)return;if(!f.type.startsWith('image/')){V.msg='فایل انتخابی عکس نیست.';render();return}
+ if(where=='prod')captureProdDraft();if(where=='logo'||where=='cover')captureSettingsDraft();
  const r=new FileReader();r.onload=()=>{if(where=='details')V.details.photo=r.result;else if(where=='prod')V.editPhoto=r.result;else DB.shop[where]=r.result,save();render()};r.readAsDataURL(f)}
 function capLeft(off){const k=jdate(off).key;const used=DB.orders.filter(o=>o.dayKey==k&&o.status!='لغو شده').length;
  if(off==0&&DB.shop.todayClosed)return 0;return Math.max(0,DB.shop.capacity-used)}
@@ -146,14 +150,14 @@ function step3(){let cells=['شنبه','یکشنبه','دوشنبه','سه‌ش�
   cells+=`<button ${dis?'disabled':''} class="${V.day==off?'on':''}" onclick="V.day=${off};render()">${fa(j.day)}<small>${closed?'تعطیل':left==0?'پر شده':fa(left)+' ظرفیت'}</small></button>`}
  return prog()+`<div class="card"><h2>روز تحویل را انتخاب کنید</h2><div class="mut">${jdate(0).label.split(' ').slice(1).join(' ')} · ظرفیت روزانه ${fa(DB.shop.capacity)} سفارش</div>
  <div class="cal" style="margin-top:10px">${cells}</div>
- <label>بازه ساعت تحویل</label>${chipsOpts(['۱۰ تا ۱۲','۱۲ تا ۱۴','۱۶ تا ۱۸','۱۸ تا ۲۰'],V.time,"V.time=(")}
+ <label>بازه ساعت تحویل</label>${chipsOpts(['۱۰ تا ۱۲','۱۲ تا ۱۴','۱۶ تا ۱۸','۱۸ تا ۲۰'],V.time,"setTime(")}
  </div>`}
 let otp={sent:false,count:0,timer:null,attempts:0};
 function demoBox(kind){return kind=='customer'
  ?`<div class="demo" onclick="fillDemo('customer')">🧪 <b>نمونه تست — بزن تا پر شود</b><br>موبایل نمونه: <b>09123456789</b> · کد تست: <b>123456</b></div>`
  :`<div class="demo" onclick="fillDemo('seller')">🧪 <b>حساب تست — بزن تا پر شود</b><br>موبایل فروشنده: <b>09120000001</b> · کد تست: <b>123456</b></div>`}
-function fillDemo(kind){if(kind=='customer'){const m=$('#mobile');if(m&&!m.value)m.value='09123456789';const c=$('#otpcode');if(c)c.value='123456'}
- else{const m=$('#smobile');if(m&&!m.value)m.value='09120000001';const c=$('#scode');if(c)c.value='123456'}}
+function fillDemo(kind){if(kind=='customer'){const m=$('#mobile');if(m)m.value='09123456789';const c=$('#otpcode');if(c)c.value='123456'}
+ else{const m=$('#smobile');if(m)m.value='09120000001';const c=$('#scode');if(c)c.value='123456'}}
 function startCount(id){otp.count=60;clearInterval(otp.timer);otp.timer=setInterval(()=>{otp.count--;const e=$(id);if(e)e.textContent=otp.count>0?'ارسال دوباره تا '+fa(otp.count)+' ثانیه':'ارسال دوباره کد';if(otp.count<=0)clearInterval(otp.timer)},1000)}
 function step4(){const f=V.form,t=totals();
  return prog()+`<div class="card"><h2>مشخصات و ارسال</h2>
@@ -283,7 +287,8 @@ function sellerHome(){const t=jdate(0).key,tm=jdate(1).key;
 function sellerOrders(){const days=[...new Set(DB.orders.map(o=>o.day))];
  return `<h2>سفارش‌ها بر اساس روز تحویل</h2>`+days.map(d=>`<h3>${esc(d)}</h3>`+DB.orders.filter(o=>o.day==d).map(o=>orderCard(o,true)).join('')).join('')}
 function prodForm(p){p=p||{sec:'cake',cat:'کیک سفارشی',name:'',emoji:'🍰',desc:'',price:0,unit:'عدد',min:1,flavors:[],fillings:[],contents:[],active:true,photo:''};
- V.editPhoto=p.photo||'';
+ if(V.prodDraft&&V.prodDraftFor==(p.id||0))p={...p,...V.prodDraft};
+ if(V.editPhoto==null)V.editPhoto=p.photo||'';
  return `<div class="card" style="border:2px solid #ff5c7a"><h3>${p.id?'ویرایش محصول':'محصول جدید'}</h3>
  <label>نام محصول</label><input id="pf-name" value="${esc(p.name)}">
  <div class="row"><div><label>بخش</label><select id="pf-sec"><option value="cake" ${p.sec=='cake'?'selected':''}>کیک و شیرینی</option><option value="finger" ${p.sec=='finger'?'selected':''}>فینگر فود</option></select></div>
@@ -297,7 +302,7 @@ function prodForm(p){p=p||{sec:'cake',cat:'کیک سفارشی',name:'',emoji:'�
  <label>محتویات پک/سینی — هر خط: نام = مقدار</label><textarea id="pf-contents">${esc((p.contents||[]).map(c=>c[0]+' = '+c[1]).join('\n'))}</textarea>
  <label>عکس محصول</label>${V.editPhoto?`<img class="prev" src="${V.editPhoto}">`:''}<input type="file" accept="image/*" onchange="upPhoto(this,'prod')">
  <div class="row" style="margin-top:12px"><button class="btn" onclick="saveProduct(${p.id||0})">ذخیره محصول</button>
- <button class="btn ghost" onclick="V.editId=null;V.adding=false;render()">انصراف</button></div></div>`}
+ <button class="btn ghost" onclick="V.editId=null;V.adding=false;V.prodDraft=null;V.editPhoto=null;render()">انصراف</button></div></div>`}
 function saveProduct(id){const lines=s=>s.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split('=');return[(a||'').trim(),(b||'').trim()]});
  const data={name:$('#pf-name').value.trim(),sec:$('#pf-sec').value,cat:$('#pf-cat').value.trim()||'سایر',desc:$('#pf-desc').value,
  price:+$('#pf-price').value.replace(/[^\d]/g,'')||0,unit:$('#pf-unit').value,min:+$('#pf-min').value||1,
@@ -306,9 +311,9 @@ function saveProduct(id){const lines=s=>s.split('\n').map(x=>x.trim()).filter(Bo
  contents:lines($('#pf-contents').value),photo:V.editPhoto||'',emoji:'🍰',active:true};
  if(!data.name||!data.price){alert('نام و قیمت محصول لازم است.');return}
  if(id)Object.assign(prodById(id),data);else DB.products.push({id:Date.now(),...data});
- save();log((id?'ویرایش':'افزودن')+' محصول '+data.name);V.editId=null;V.adding=false;render()}
+ save();log((id?'ویرایش':'افزودن')+' محصول '+data.name);V.editId=null;V.adding=false;V.prodDraft=null;V.editPhoto=null;render()}
 function sellerProducts(){return `<h2>مدیریت محصولات</h2>
- <div class="row"><button class="btn" onclick="V.adding=true;V.editId=null;render()">➕ محصول جدید</button>
+ <div class="row"><button class="btn" onclick="V.adding=true;V.editId=null;V.prodDraft=null;V.editPhoto='';render()">➕ محصول جدید</button>
  <button class="btn ghost" onclick="V.quick=!V.quick;render()">راه‌اندازی سریع</button></div>
  ${V.quick?`<div class="card"><h3>قالب‌های آماده</h3><div class="opts">${['کیک تولد','شیرینی تر','پک مهمانی','سینی مزه'].map(t=>`<button class="chip" onclick="addTemplate('${t}')">${t}</button>`).join('')}</div>
  <h3>وارد کردن لیست قیمت</h3><div class="mut">هر خط: نام محصول = قیمت</div>
@@ -319,15 +324,15 @@ function sellerProducts(){return `<h2>مدیریت محصولات</h2>
  ${V.adding?prodForm(null):''}
  ${DB.products.map(p=>`<div class="card"><div class="row"><b>${p.emoji||''} ${esc(p.name)}</b><span class="badge fix">${p.sec=='cake'?'کیک و شیرینی':'فینگر فود'}</span></div>
  <div class="mut">${esc(p.cat)} · ${price(p.price)} هر ${esc(p.unit)} · ${p.active?'فعال':'غیرفعال'}</div>
- <div class="row" style="margin-top:8px"><button class="btn sm" onclick="V.editId=${p.id};V.adding=false;render()">ویرایش</button>
+ <div class="row" style="margin-top:8px"><button class="btn sm" onclick="V.editId=${p.id};V.adding=false;V.prodDraft=null;V.editPhoto=prodById(${p.id}).photo||'';render()">ویرایش</button>
  <button class="btn ghost sm" onclick="prodById(${p.id}).active=!prodById(${p.id}).active;save();render()">${p.active?'غیرفعال کن':'فعال کن'}</button>
- <button class="btn ghost sm" onclick="if(confirm('محصول حذف شود؟')){DB.products=DB.products.filter(x=>x.id!=${p.id});save();log('حذف محصول ${esc(p.name)}');render()}">حذف</button></div></div>
+ <button class="btn ghost sm" onclick="if(confirm('محصول حذف شود؟')){DB.products=DB.products.filter(x=>x.id!=${p.id});save();log('حذف محصول');render()}">حذف</button></div></div>
  ${V.editId==p.id?prodForm(p):''}`).join('')}`}
 function addTemplate(t){DB.products.push({id:Date.now(),sec:t.includes('پک')||t.includes('سینی')?'finger':'cake',cat:t,name:t+' جدید',emoji:'🍰',desc:'',price:500000,unit:'عدد',min:1,flavors:[],fillings:[],contents:[],active:true,photo:''});save();render()}
 function importPrices(){const lines=$('#pricelist').value.split('\n').filter(x=>x.includes('='));
  lines.forEach(l=>{const[a,b]=l.split('=');DB.products.push({id:Date.now()+Math.random(),sec:'cake',cat:'سایر',name:a.trim(),emoji:'🍰',desc:'',price:+b.replace(/[^\d]/g,'')||0,unit:'عدد',min:1,flavors:[],fillings:[],contents:[],active:true,photo:''})});
  save();log('وارد کردن لیست قیمت');alert(fa(lines.length)+' محصول وارد شد.');render()}
-function sellerSettings(){const s=DB.shop;return `<h2>تنظیمات فروشگاه</h2><div class="card">
+function sellerSettings(){const s={...DB.shop,...(V.setDraft||{})};return `<h2>تنظیمات فروشگاه</h2><div class="card">
  <label>نام فروشگاه</label><input id="st-name" value="${esc(s.name)}">
  <label>توضیحات</label><textarea id="st-desc">${esc(s.desc)}</textarea>
  <label>نوع فروشگاه</label><select id="st-type">
@@ -345,24 +350,24 @@ function sellerSettings(){const s=DB.shop;return `<h2>تنظیمات فروشگ�
  <div class="row"><div><label>هزینه ارسال (تومان)</label><input id="st-fee" dir="ltr" value="${s.fee}"></div>
  <div><label>ارسال رایگان بالای (تومان)</label><input id="st-free" dir="ltr" value="${s.freeAbove}"></div></div>
  <label><input type="checkbox" id="st-feeod" style="width:auto" ${s.feeOnDelivery?'checked':''}> هزینه ارسال هنگام تحویل گرفته شود</label>
- <label>بسته‌بندی‌ها — هر خط: نام = قیمت</label><textarea id="st-packs">${esc(PACKS().map(p=>p[0]+' = '+p[1]).join('\n'))}</textarea>
+ <label>بسته‌بندی‌ها — هر خط: نام = قیمت</label><textarea id="st-packs">${esc(typeof s.packs=='string'?s.packs:PACKS().map(p=>p[0]+' = '+p[1]).join('\n'))}</textarea>
  <div class="row"><div><label>استان</label><input id="st-prov" value="${esc(s.province)}"></div>
  <div><label>شهرستان</label><input id="st-county" value="${esc(s.county)}"></div></div>
- <label>محدوده‌های ارسال (با ویرگول)</label><input id="st-areas" value="${esc(s.areas.join('، '))}">
+ <label>محدوده‌های ارسال (با ویرگول)</label><input id="st-areas" value="${esc(Array.isArray(s.areas)?s.areas.join('، '):s.areas)}">
  <label>لوگوی فروشگاه</label>${s.logo?`<img class="prev" src="${s.logo}">`:''}<input type="file" accept="image/*" onchange="upPhoto(this,'logo')">
  <label>کاور فروشگاه</label>${s.cover?`<img class="prev" src="${s.cover}">`:''}<input type="file" accept="image/*" onchange="upPhoto(this,'cover')">
  <label>شبای تسویه (قفل‌شده به نام مدیر)</label><input value="${esc(s.sheba)}" disabled>
  <div class="mut">تغییر شبا نیازمند کد پیامکی و تأیید پشتیبانی است.</div>
  ${V.msg?`<div class="ok">${esc(V.msg)}</div>`:''}
  <button class="btn" style="margin-top:12px" onclick="saveSettings()">ذخیره تنظیمات</button></div>`}
-function toggleClosed(i){const c=DB.shop.closed;DB.shop.closed=c.includes(i)?c.filter(x=>x!=i):[...c,i];save();render()}
+function toggleClosed(i){captureSettingsDraft();const c=DB.shop.closed;DB.shop.closed=c.includes(i)?c.filter(x=>x!=i):[...c,i];save();render()}
 function saveSettings(){const s=DB.shop;s.name=$('#st-name').value;s.desc=$('#st-desc').value;s.type=$('#st-type').value;
  s.capacity=+$('#st-cap').value||6;s.lead=+$('#st-lead').value||0;s.payMode=$('#st-pay').value;s.deposit=+$('#st-dep').value||50;
  s.fee=+$('#st-fee').value.replace(/[^\d]/g,'')||0;s.freeAbove=+$('#st-free').value.replace(/[^\d]/g,'')||0;
  s.feeOnDelivery=$('#st-feeod').checked;s.province=$('#st-prov').value;s.county=$('#st-county').value;
  s.areas=$('#st-areas').value.split(/[،,]/).map(x=>x.trim()).filter(Boolean);
  s.packs=$('#st-packs').value.split('\n').filter(x=>x.includes('=')).map(x=>{const[a,b]=x.split('=');return[a.trim(),+b.replace(/[^\d]/g,'')||0]});
- save();log('ذخیره تنظیمات فروشگاه');V.msg='تنظیمات ذخیره شد ✅';render()}
+ save();log('ذخیره تنظیمات فروشگاه');V.setDraft=null;V.msg='تنظیمات ذخیره شد ✅';render()}
 function sellerProduction(){const days=[...new Set(DB.orders.map(o=>o.day))];const day=V.prodDay||days[0];
  const list=DB.orders.filter(o=>o.day==day&&o.status!='لغو شده');
  return `<h2>لیست تولید روزانه</h2><div class="chips">${days.map(d=>`<button class="chip ${day==d?'on':''}" onclick="V.prodDay='${esc(d)}';render()">${esc(d)}</button>`).join('')}</div>
